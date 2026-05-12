@@ -1,0 +1,62 @@
+import streamlit as st
+import pandas as pd
+import plotly.express as px
+from metaapi_cloud_sdk import MetaApi  # pip install metaapi-cloud-sdk
+import psutil
+import asyncio
+from datetime import datetime
+
+st.set_page_config(page_title="Trading Control Center", layout="wide")
+st.title("🚀 Mijn Trading Dashboard")
+
+# Sidebar voor configuratie
+with st.sidebar:
+    st.header("Instellingen")
+    meta_token = st.text_input("MetaApi Token", type="password")
+    refresh_rate = st.slider("Refresh elke (seconden)", 10, 300, 60)
+
+# Tabs
+tab1, tab2, tab3, tab4 = st.tabs(["Accounts Overview", "Equity Curves", "VPS Monitoring", "TradingView Signals"])
+
+# Tab 1: Accounts
+with tab1:
+    st.header("Live Accounts")
+    if meta_token:
+        api = MetaApi(meta_token)
+        accounts = asyncio.run(api.get_accounts())  # Haalt al je gekoppelde MT accounts op
+        for acc in accounts:
+            col1, col2, col3 = st.columns(3)
+            with col1:
+                st.metric(label=f"{acc.name} ({acc.server})", value=f"${acc.balance:.2f}")
+            with col2:
+                st.metric("Equity", f"${acc.equity:.2f}", f"{acc.equity - acc.balance:.2f}")
+            with col3:
+                st.metric("Drawdown", f"{acc.drawdown}%", delta_color="inverse")
+
+# Tab 2: Equity curves (je kunt hier CSV of database data inladen)
+with tab2:
+    st.header("Performance")
+    # Voorbeeld data - later vervangen door echte history
+    dates = pd.date_range(end=datetime.now(), periods=30)
+    equity = [10000 + i*50 + (i**2)*0.5 for i in range(30)]
+    fig = px.line(x=dates, y=equity, title="Equity Curve All Accounts")
+    st.plotly_chart(fig, use_container_width=True)
+
+# Tab 3: VPS Monitoring
+with tab3:
+    st.header("Server Status")
+    cpu = psutil.cpu_percent()
+    ram = psutil.virtual_memory().percent
+    disk = psutil.disk_usage('/').percent
+    st.progress(cpu/100, text=f"CPU: {cpu}%")
+    st.progress(ram/100, text=f"RAM: {ram}%")
+    st.progress(disk/100, text=f"Disk: {disk}%")
+
+# Tab 4: TradingView + Manipulatie Model
+with tab4:
+    st.header("Futures Signals (London)")
+    st.info("Webhook endpoint hieronder instellen in TradingView alerts")
+    st.code("https://jouw-dashboard.nl/webhook", language="text")
+    # Hier komen binnengekomen signalen te staan (via Flask backend)
+
+st.caption("Laatste refresh: " + datetime.now().strftime("%H:%M:%S"))
